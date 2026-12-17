@@ -36,6 +36,11 @@ To build locally, run:
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o ./publish
 ```
 
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+Third-party components, including Mozilla PDF.js, remain under their own licenses.
+
 ## Credits
 
 - PDF rendering by [Mozilla PDF.js](https://mozilla.github.io/pdf.js/)
