@@ -13,8 +13,16 @@ namespace SimplePdfReader
             InitializeComponent();
         }
 
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            WindowChrome.ApplyTitleBarTheme(this, ThemeManager.CurrentTheme == AppTheme.Dark);
+        }
+
         private void InitializeComponent()
         {
+            ThemePalette palette = ThemeManager.Current;
+
             this.Text = "About Simple PDF Reader";
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
@@ -24,7 +32,7 @@ namespace SimplePdfReader
             this.AutoScaleDimensions = new SizeF(96F, 96F);
             this.AutoScaleMode = AutoScaleMode.Dpi;
             this.ClientSize = new Size(560, 460);
-            this.BackColor = Brand.Paper;
+            this.BackColor = palette.Surface;
             this.Icon = MainForm.AppIcon;
 
             var logoBox = new PictureBox
@@ -40,7 +48,7 @@ namespace SimplePdfReader
                 AutoSize = true,
                 Location = new Point(148, 24),
                 Font = Brand.Font(18F, FontStyle.Bold),
-                ForeColor = Brand.Navy,
+                ForeColor = palette.Text,
                 Text = "Simple PDF Reader"
             };
 
@@ -48,7 +56,7 @@ namespace SimplePdfReader
             {
                 AutoSize = true,
                 Location = new Point(151, 66),
-                ForeColor = Color.FromArgb(120, 141, 158),
+                ForeColor = palette.TextDim,
                 Text = $"Version {Application.ProductVersion}"
             };
 
@@ -57,7 +65,7 @@ namespace SimplePdfReader
                 AutoSize = true,
                 MaximumSize = new Size(380, 0),
                 Location = new Point(148, 94),
-                ForeColor = Brand.Ink,
+                ForeColor = palette.Text,
                 Text = "A simple PDF reader with no bells and whistles."
             };
 
@@ -65,7 +73,7 @@ namespace SimplePdfReader
             {
                 Location = new Point(26, 158),
                 Size = new Size(508, 1),
-                BackColor = Brand.PaleBorder
+                BackColor = palette.Border
             };
 
             var creditsLabel = new Label
@@ -73,7 +81,7 @@ namespace SimplePdfReader
                 AutoSize = true,
                 MaximumSize = new Size(500, 0),
                 Margin = new Padding(0, 0, 0, 16),
-                ForeColor = Brand.Ink,
+                ForeColor = palette.TextMuted,
                 Text =
                     "PDF rendering by Mozilla PDF.js.\r\n" +
                     "Built with .NET 8, Windows Forms and WebView2.\r\n\r\n" +
@@ -87,8 +95,8 @@ namespace SimplePdfReader
                 AutoSize = true,
                 Margin = new Padding(0),
                 Text = "sonuslucis.com",
-                LinkColor = Brand.Accent,
-                ActiveLinkColor = Brand.Navy
+                LinkColor = palette.AccentBright,
+                ActiveLinkColor = palette.Text
             };
             websiteLink.LinkClicked += (_, _) => OpenWebsite("https://sonuslucis.com");
 

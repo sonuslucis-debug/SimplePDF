@@ -10,6 +10,8 @@ A simple PDF reader with no bells and whistles.
 - Continuous mode with smooth mouse-wheel scrolling, plus zoom
 - Selectable text, so passages can be copied out of a PDF
 - Hold **Space** and drag to pan the page, like Photoshop and Illustrator (a quick tap still turns the page)
+- Light and dark themes based on the Sonus Lucis Flat Blue house style
+- Invert the document for white text on black, with printing kept in the original colours
 - Print the whole document with the **Print** button or **Ctrl+P**
 - Sonus Lucis styling drawn from the website palette and logo
 - Custom application icon and an **About** dialog

@@ -8,23 +8,10 @@ using System.Windows.Forms;
 
 namespace SimplePdfReader
 {
-    // Palette taken from the Sonus Lucis site stylesheet (style.css).
+    // Typography and shared assets. Colours live in Theme.cs so they can follow
+    // the active Flat Blue light or dark palette.
     internal static class Brand
     {
-        public static readonly Color Navy = Color.FromArgb(14, 58, 91);
-        public static readonly Color Accent = Color.FromArgb(46, 109, 164);
-        public static readonly Color Ink = Color.FromArgb(43, 43, 43);
-        public static readonly Color Paper = Color.White;
-
-        public static readonly Color NavyHover = Color.FromArgb(20, 74, 114);
-        public static readonly Color NavyPressed = Color.FromArgb(10, 44, 69);
-
-        public static readonly Color PaleBlue = Color.FromArgb(233, 242, 249);
-        public static readonly Color PaleBlueHover = Color.FromArgb(220, 234, 245);
-        public static readonly Color PaleBorder = Color.FromArgb(198, 218, 233);
-        public static readonly Color OnNavyMuted = Color.FromArgb(160, 198, 226);
-        public static readonly Color DisabledText = Color.FromArgb(150, 168, 182);
-
         private const string PreferredFont = "Montserrat";
         private const string FallbackFont = "Segoe UI";
 
@@ -83,7 +70,8 @@ namespace SimplePdfReader
     internal enum BrandButtonStyle
     {
         Primary,
-        Light
+        Light,
+        Header
     }
 
     // Rounded flat button in the Sonus Lucis palette. It paints itself so the
@@ -110,7 +98,7 @@ namespace SimplePdfReader
             Cursor = Cursors.Hand;
             Font = Brand.Font(9f, FontStyle.Bold);
             Height = 30;
-            BackColor = Brand.Paper;
+            BackColor = ThemeManager.Current.Surface;
         }
 
         public BrandButtonStyle Style
@@ -195,44 +183,70 @@ namespace SimplePdfReader
             Graphics graphics = e.Graphics;
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
+            ThemePalette palette = ThemeManager.Current;
+
             // The rounded shape leaves the corners of the control unpainted, so
             // clear the whole surface with the parent colour first.
-            graphics.Clear(Parent != null ? Parent.BackColor : Brand.Paper);
+            Color parentBack = Parent != null ? Parent.BackColor : palette.Surface;
+            graphics.Clear(parentBack);
 
             Color back;
             Color border;
-            Color text = Enabled ? Brand.Navy : Brand.DisabledText;
+            Color text;
 
             if (!Enabled)
             {
-                back = style == BrandButtonStyle.Primary
-                    ? Color.FromArgb(196, 209, 219)
-                    : Color.FromArgb(246, 249, 251);
-                border = Color.FromArgb(219, 230, 238);
-                text = Color.White;
+                Color baseBack;
+                Color baseBorder;
+                Color baseText;
+
+                if (style == BrandButtonStyle.Primary)
+                {
+                    baseBack = palette.Primary;
+                    baseBorder = palette.PrimaryLine;
+                    baseText = palette.OnAccent;
+                }
+                else if (style == BrandButtonStyle.Header)
+                {
+                    baseBack = parentBack;
+                    baseBorder = palette.HeaderLine;
+                    baseText = palette.HeaderInk;
+                }
+                else
+                {
+                    baseBack = palette.SurfaceAlt;
+                    baseBorder = palette.Border;
+                    baseText = palette.Text;
+                }
+
+                // House style disables controls with 45% opacity.
+                back = ThemeManager.Mix(baseBack, parentBack, 0.45);
+                border = ThemeManager.Mix(baseBorder, parentBack, 0.45);
+                text = ThemeManager.Mix(baseText, parentBack, 0.45);
             }
             else if (isChecked)
             {
-                back = pressed ? Brand.PaleBlueHover : Brand.PaleBlue;
-                border = Brand.Accent;
-                text = Brand.Navy;
+                back = pressed ? palette.SurfaceRaised : palette.AccentSoft;
+                border = palette.AccentBright;
+                text = palette.Text;
             }
             else if (style == BrandButtonStyle.Primary)
             {
-                back = pressed ? Brand.NavyPressed : (hovered ? Brand.NavyHover : Brand.Navy);
-                border = back;
-                text = Color.White;
+                back = pressed ? palette.PrimaryActive : (hovered ? palette.PrimaryHover : palette.Primary);
+                border = hovered ? palette.AccentBright : palette.PrimaryLine;
+                text = palette.OnAccent;
+            }
+            else if (style == BrandButtonStyle.Header)
+            {
+                back = pressed ? palette.HeaderActive : (hovered ? palette.HeaderHover : palette.Header);
+                border = hovered ? palette.HeaderInkDim : palette.HeaderLine;
+                text = palette.HeaderInk;
             }
             else
             {
-                back = pressed ? Brand.PaleBlueHover : (hovered ? Brand.PaleBlue : Brand.Paper);
-                border = hovered ? Brand.Accent : Brand.PaleBorder;
-                text = Brand.Navy;
-            }
-
-            if (!Enabled && style != BrandButtonStyle.Primary)
-            {
-                text = Brand.DisabledText;
+                back = (hovered || pressed) ? palette.SurfaceRaised : palette.SurfaceAlt;
+                border = pressed ? palette.AccentBright : (hovered ? palette.AccentLine : palette.Border);
+                text = palette.Text;
             }
 
             var bounds = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);

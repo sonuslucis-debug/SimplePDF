@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,18 +8,43 @@
     <link rel="stylesheet" href="style.css">
     <style>
         /* Viewer classes are prefixed so the site stylesheet (which styles its
-           own .page elements) cannot affect the rendered PDF pages. */
+           own .page elements) cannot affect the rendered PDF pages.
+           Colour tokens follow the Flat Blue house style light/dark palettes. */
         :root {
-            --navy: #0e3a5b;
+            color-scheme: light;
             --ink: #2b2b2b;
             --paper: #ffffff;
             --accent: #2e6da4;
-            --viewer-bg: #ffffff;
-            --page-border: #d9e5ee;
+            --accent-bright: #2e6da4;
+            --accent-line: #a8c4dc;
+            --viewer-bg: #eef2f6;
+            --surface: #ffffff;
+            --surface-sunken: #e6ebf0;
+            --dropzone-bg: #f2f7fb;
+            --text-muted: #5f7284;
+            --page-border: #c5d2dd;
             --page-shadow: 0 2px 10px rgba(14, 58, 91, 0.10);
             --selection: rgba(46, 109, 164, 0.28);
+            --overlay-bg: rgba(238, 242, 246, 0.94);
             --page-gap: 22px;
             --page-padding: 22px;
+        }
+
+        :root[data-theme="dark"] {
+            color-scheme: dark;
+            --ink: #e8eef4;
+            --accent: #2e6da4;
+            --accent-bright: #4a9ad4;
+            --accent-line: rgba(74, 154, 212, 0.55);
+            --viewer-bg: #08131d;
+            --surface: #0e2233;
+            --surface-sunken: #0c1e2d;
+            --dropzone-bg: #11293c;
+            --text-muted: #8fa6b8;
+            --page-border: #244d68;
+            --page-shadow: 0 4px 18px rgba(3, 10, 16, 0.55);
+            --selection: rgba(74, 154, 212, 0.45);
+            --overlay-bg: rgba(8, 19, 29, 0.94);
         }
 
         * {
@@ -51,7 +76,7 @@
             overflow: auto;
             overscroll-behavior: contain;
             background: var(--viewer-bg);
-            scrollbar-color: var(--accent) #eef4f9;
+            scrollbar-color: var(--accent-line) var(--surface-sunken);
             outline: none;
         }
 
@@ -61,18 +86,18 @@
         }
 
         #viewer::-webkit-scrollbar-track {
-            background: #eef4f9;
+            background: var(--surface-sunken);
         }
 
         #viewer::-webkit-scrollbar-thumb {
-            background: rgba(46, 109, 164, 0.75);
+            background: var(--accent-line);
             border: 3px solid transparent;
             border-radius: 7px;
             background-clip: content-box;
         }
 
         #viewer::-webkit-scrollbar-thumb:hover {
-            background: var(--accent);
+            background: var(--accent-bright);
             background-clip: content-box;
         }
 
@@ -113,6 +138,17 @@
 
         .pdf-page canvas {
             display: block;
+        }
+
+        /* Invert the rendered document only. The transparent text layer stays
+           above the canvas, so text selection and its highlight are unaffected.
+           Print pages are rendered separately and keep the original colours. */
+        body.invert-document .pdf-page {
+            background: #000000;
+        }
+
+        body.invert-document .pdf-page canvas {
+            filter: invert(1) hue-rotate(180deg);
         }
 
         /* PDF.js text layer: transparent, selectable text above the canvas. */
@@ -163,24 +199,24 @@
         .pdf-empty-card {
             width: min(620px, 100%);
             text-align: center;
-            border: 2px dashed var(--accent);
+            border: 2px dashed var(--page-border);
             border-radius: 8px;
             padding: 34px 40px;
-            background: #f2f8fc;
+            background: var(--dropzone-bg);
         }
 
         .pdf-empty-title {
             font-size: 1.35rem;
             font-weight: 700;
             letter-spacing: 0.02em;
-            color: var(--navy);
+            color: var(--ink);
             margin-bottom: 10px;
         }
 
         .pdf-empty-text {
             font-size: 0.95rem;
             line-height: 1.6;
-            color: #4a6274;
+            color: var(--text-muted);
         }
 
         #dropOverlay {
@@ -190,10 +226,10 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            border: 2px dashed var(--accent);
+            border: 2px dashed var(--accent-bright);
             border-radius: 8px;
-            background: rgba(242, 248, 252, 0.94);
-            color: var(--navy);
+            background: var(--overlay-bg);
+            color: var(--ink);
             font-size: 1.1rem;
             font-weight: 700;
             letter-spacing: 0.03em;
@@ -314,6 +350,16 @@
         let wheelLockUntil = 0;
 
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js';
+
+        // Theme and document inversion are controlled by the Windows host.
+        function setTheme(value) {
+            const theme = value === 'dark' ? 'dark' : 'light';
+            document.documentElement.dataset.theme = theme;
+        }
+
+        function setInverted(value) {
+            document.body.classList.toggle('invert-document', !!value);
+        }
 
         function notifyHost(message) {
             if (window.chrome && window.chrome.webview) {

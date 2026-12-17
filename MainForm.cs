@@ -20,10 +20,15 @@ namespace SimplePdfReader
 
         private WebView2 webView = null!;
         private Panel headerPanel = null!;
+        private FlowLayoutPanel headerActionsPanel = null!;
         private Label titleLabel = null!;
         private Label qualifierLabel = null!;
         private Label subtitleLabel = null!;
         private Panel toolbarPanel = null!;
+        private Panel toolbarSeparator1 = null!;
+        private Panel toolbarSeparator2 = null!;
+        private Panel toolbarSeparator3 = null!;
+        private Panel toolbarSeparator4 = null!;
         private Panel statusPanel = null!;
         private BrandButton openPdfButton = null!;
         private BrandButton printButton = null!;
@@ -32,6 +37,8 @@ namespace SimplePdfReader
         private BrandButton prevPageButton = null!;
         private BrandButton nextPageButton = null!;
         private BrandButton continuousModeButton = null!;
+        private BrandButton invertButton = null!;
+        private BrandButton themeButton = null!;
         private BrandButton aboutButton = null!;
         private Label pageStatusLabel = null!;
         private Label zoomStatusLabel = null!;
@@ -43,6 +50,7 @@ namespace SimplePdfReader
         private string? lastDropPath;
         private DateTime lastDropUtc;
         private bool viewerReady;
+        private bool invertDocument;
         private int documentCounter;
         private int lastPage;
         private int lastPageTotal;
@@ -52,6 +60,7 @@ namespace SimplePdfReader
         public MainForm(string? initialFile = null)
         {
             InitializeComponent();
+            ApplyTheme();
 
             pendingFilePath = initialFile;
 
@@ -64,6 +73,65 @@ namespace SimplePdfReader
             this.FormClosed += MainForm_FormClosed;
 
             _ = InitializeWebViewAsync();
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            WindowChrome.ApplyTitleBarTheme(this, ThemeManager.CurrentTheme == AppTheme.Dark);
+        }
+
+        private void ApplyTheme()
+        {
+            ThemePalette palette = ThemeManager.Current;
+
+            this.BackColor = palette.Bg;
+            headerPanel.BackColor = palette.Header;
+            headerActionsPanel.BackColor = palette.Header;
+            titleLabel.ForeColor = palette.HeaderInk;
+            qualifierLabel.ForeColor = palette.BrandSuffix;
+            subtitleLabel.ForeColor = palette.HeaderInkDim;
+            toolbarPanel.BackColor = palette.Surface;
+            toolbarSeparator1.BackColor = palette.Border;
+            toolbarSeparator2.BackColor = palette.Border;
+            toolbarSeparator3.BackColor = palette.Border;
+            toolbarSeparator4.BackColor = palette.Border;
+            statusPanel.BackColor = palette.Surface;
+            pageStatusLabel.ForeColor = palette.TextMuted;
+            zoomStatusLabel.ForeColor = palette.AccentBright;
+            webView.DefaultBackgroundColor = palette.Bg;
+
+            Invalidate(true);
+            WindowChrome.ApplyTitleBarTheme(this, ThemeManager.CurrentTheme == AppTheme.Dark);
+        }
+
+        private async Task ExecuteViewerScriptAsync(string script)
+        {
+            if (!viewerReady || webView.CoreWebView2 == null)
+            {
+                return;
+            }
+
+            try
+            {
+                await webView.CoreWebView2.ExecuteScriptAsync(script);
+            }
+            catch (Exception)
+            {
+                // The viewer may be navigating; state is re-sent on completion.
+            }
+        }
+
+        private async Task SyncViewerStateAsync()
+        {
+            if (!viewerReady || webView.CoreWebView2 == null)
+            {
+                return;
+            }
+
+            string themeName = ThemeManager.CssName(ThemeManager.CurrentTheme);
+            await ExecuteViewerScriptAsync($"setTheme('{themeName}')");
+            await ExecuteViewerScriptAsync($"setInverted({(invertDocument ? "true" : "false")})");
         }
 
         private static Icon? LoadAppIcon()
@@ -143,6 +211,7 @@ namespace SimplePdfReader
             }
 
             viewerReady = true;
+            await SyncViewerStateAsync();
 
             if (pendingFilePath != null)
             {
@@ -505,16 +574,23 @@ namespace SimplePdfReader
         private void InitializeComponent()
         {
             this.headerPanel = new Panel();
+            this.headerActionsPanel = new FlowLayoutPanel();
             this.titleLabel = new Label();
             this.qualifierLabel = new Label();
             this.subtitleLabel = new Label();
             this.aboutButton = new BrandButton();
             this.toolbarPanel = new Panel();
+            this.toolbarSeparator1 = new Panel();
+            this.toolbarSeparator2 = new Panel();
+            this.toolbarSeparator3 = new Panel();
+            this.toolbarSeparator4 = new Panel();
             this.openPdfButton = new BrandButton();
             this.printButton = new BrandButton();
             this.prevPageButton = new BrandButton();
             this.nextPageButton = new BrandButton();
             this.continuousModeButton = new BrandButton();
+            this.invertButton = new BrandButton();
+            this.themeButton = new BrandButton();
             this.zoomOutButton = new BrandButton();
             this.zoomInButton = new BrandButton();
             this.statusPanel = new Panel();
@@ -531,10 +607,10 @@ namespace SimplePdfReader
             // 
             // headerPanel
             // 
-            this.headerPanel.BackColor = Brand.Navy;
             this.headerPanel.Dock = DockStyle.Top;
             this.headerPanel.Height = 58;
             this.headerPanel.Layout += new LayoutEventHandler(this.HeaderPanel_Layout);
+            this.headerPanel.Paint += new PaintEventHandler(this.HeaderPanel_Paint);
             this.headerPanel.Name = "headerPanel";
             // 
             // titleLabel
@@ -542,7 +618,6 @@ namespace SimplePdfReader
             this.titleLabel.AutoSize = true;
             this.titleLabel.BackColor = Color.Transparent;
             this.titleLabel.Font = Brand.Font(16f, FontStyle.Bold);
-            this.titleLabel.ForeColor = Color.White;
             this.titleLabel.Name = "titleLabel";
             this.titleLabel.Text = "SIMPLE PDF";
             // 
@@ -551,7 +626,6 @@ namespace SimplePdfReader
             this.qualifierLabel.AutoSize = true;
             this.qualifierLabel.BackColor = Color.Transparent;
             this.qualifierLabel.Font = Brand.Font(16f, FontStyle.Bold);
-            this.qualifierLabel.ForeColor = Color.FromArgb(143, 182, 214);
             this.qualifierLabel.Name = "qualifierLabel";
             this.qualifierLabel.Text = "[READER]";
             // 
@@ -560,7 +634,6 @@ namespace SimplePdfReader
             this.subtitleLabel.AutoSize = true;
             this.subtitleLabel.BackColor = Color.Transparent;
             this.subtitleLabel.Font = Brand.Font(9.5f, FontStyle.Regular);
-            this.subtitleLabel.ForeColor = Color.FromArgb(169, 203, 228);
             this.subtitleLabel.Name = "subtitleLabel";
             this.subtitleLabel.Text = "by Sonus Lucis";
             // 
@@ -569,29 +642,25 @@ namespace SimplePdfReader
             this.aboutButton.Margin = new Padding(0);
             this.aboutButton.Name = "aboutButton";
             this.aboutButton.Size = new Size(84, 30);
-            this.aboutButton.BackColor = Brand.Paper;
-            this.aboutButton.Style = BrandButtonStyle.Light;
+            this.aboutButton.Style = BrandButtonStyle.Header;
             this.aboutButton.Text = "About";
             this.aboutButton.Click += new EventHandler(this.AboutButton_Click);
             // 
-            // headerActions
+            // headerActionsPanel
             // 
-            var headerActions = new FlowLayoutPanel();
-            headerActions.BackColor = Brand.Navy;
-            headerActions.Dock = DockStyle.Right;
-            headerActions.FlowDirection = FlowDirection.RightToLeft;
-            headerActions.Padding = new Padding(12, 14, 16, 0);
-            headerActions.Width = 112;
-            headerActions.WrapContents = false;
-            headerActions.Controls.Add(this.aboutButton);
+            this.headerActionsPanel.Dock = DockStyle.Right;
+            this.headerActionsPanel.FlowDirection = FlowDirection.RightToLeft;
+            this.headerActionsPanel.Padding = new Padding(12, 14, 16, 0);
+            this.headerActionsPanel.Width = 112;
+            this.headerActionsPanel.WrapContents = false;
+            this.headerActionsPanel.Controls.Add(this.aboutButton);
             this.headerPanel.Controls.Add(this.titleLabel);
             this.headerPanel.Controls.Add(this.qualifierLabel);
             this.headerPanel.Controls.Add(this.subtitleLabel);
-            this.headerPanel.Controls.Add(headerActions);
+            this.headerPanel.Controls.Add(this.headerActionsPanel);
             // 
             // toolbarPanel
             // 
-            this.toolbarPanel.BackColor = Brand.Paper;
             this.toolbarPanel.Dock = DockStyle.Top;
             this.toolbarPanel.Height = 48;
             this.toolbarPanel.Name = "toolbarPanel";
@@ -661,38 +730,59 @@ namespace SimplePdfReader
             // 
             // toolbarSeparator1
             // 
-            var toolbarSeparator1 = new Panel();
-            toolbarSeparator1.BackColor = Brand.PaleBorder;
-            toolbarSeparator1.Location = new Point(204, 14);
-            toolbarSeparator1.Size = new Size(1, 20);
+            this.toolbarSeparator1.Location = new Point(204, 14);
+            this.toolbarSeparator1.Size = new Size(1, 20);
             // 
             // toolbarSeparator2
             // 
-            var toolbarSeparator2 = new Panel();
-            toolbarSeparator2.BackColor = Brand.PaleBorder;
-            toolbarSeparator2.Location = new Point(396, 14);
-            toolbarSeparator2.Size = new Size(1, 20);
+            this.toolbarSeparator2.Location = new Point(396, 14);
+            this.toolbarSeparator2.Size = new Size(1, 20);
             // 
             // toolbarSeparator3
             // 
-            var toolbarSeparator3 = new Panel();
-            toolbarSeparator3.BackColor = Brand.PaleBorder;
-            toolbarSeparator3.Location = new Point(534, 14);
-            toolbarSeparator3.Size = new Size(1, 20);
+            this.toolbarSeparator3.Location = new Point(534, 14);
+            this.toolbarSeparator3.Size = new Size(1, 20);
+            //
+            // toolbarSeparator4
+            //
+            this.toolbarSeparator4.Location = new Point(634, 14);
+            this.toolbarSeparator4.Size = new Size(1, 20);
+            //
+            // themeButton
+            //
+            this.themeButton.CheckOnClick = true;
+            this.themeButton.Location = new Point(646, 9);
+            this.themeButton.Name = "themeButton";
+            this.themeButton.Size = new Size(108, 30);
+            this.themeButton.Text = "Theme: Light";
+            this.themeButton.CheckedChanged += new EventHandler(this.ThemeButton_CheckedChanged);
+            this.toolTip.SetToolTip(this.themeButton, "Switch between the light and dark application themes");
+            //
+            // invertButton
+            //
+            this.invertButton.CheckOnClick = true;
+            this.invertButton.Location = new Point(762, 9);
+            this.invertButton.Name = "invertButton";
+            this.invertButton.Size = new Size(88, 30);
+            this.invertButton.Text = "Invert: Off";
+            this.invertButton.CheckedChanged += new EventHandler(this.InvertButton_CheckedChanged);
+            this.toolTip.SetToolTip(this.invertButton, "Invert the document to white text on black (printing is unaffected)");
             this.toolbarPanel.Controls.Add(this.openPdfButton);
             this.toolbarPanel.Controls.Add(this.printButton);
-            this.toolbarPanel.Controls.Add(toolbarSeparator1);
+            this.toolbarPanel.Controls.Add(this.toolbarSeparator1);
             this.toolbarPanel.Controls.Add(this.prevPageButton);
             this.toolbarPanel.Controls.Add(this.nextPageButton);
-            this.toolbarPanel.Controls.Add(toolbarSeparator2);
+            this.toolbarPanel.Controls.Add(this.toolbarSeparator2);
             this.toolbarPanel.Controls.Add(this.continuousModeButton);
-            this.toolbarPanel.Controls.Add(toolbarSeparator3);
+            this.toolbarPanel.Controls.Add(this.toolbarSeparator3);
             this.toolbarPanel.Controls.Add(this.zoomOutButton);
             this.toolbarPanel.Controls.Add(this.zoomInButton);
+            this.toolbarPanel.Controls.Add(this.toolbarSeparator4);
+            this.toolbarPanel.Controls.Add(this.themeButton);
+            this.toolbarPanel.Controls.Add(this.invertButton);
             // 
             // statusPanel
             // 
-            this.statusPanel.BackColor = Brand.PaleBlue;
             this.statusPanel.Dock = DockStyle.Bottom;
             this.statusPanel.Height = 28;
             this.statusPanel.Name = "statusPanel";
@@ -705,7 +795,6 @@ namespace SimplePdfReader
             this.pageStatusLabel.BackColor = Color.Transparent;
             this.pageStatusLabel.Dock = DockStyle.Fill;
             this.pageStatusLabel.Font = Brand.Font(9f, FontStyle.Regular);
-            this.pageStatusLabel.ForeColor = Brand.Navy;
             this.pageStatusLabel.Name = "pageStatusLabel";
             this.pageStatusLabel.Text = "No PDF loaded";
             this.pageStatusLabel.TextAlign = ContentAlignment.MiddleLeft;
@@ -716,7 +805,6 @@ namespace SimplePdfReader
             this.zoomStatusLabel.BackColor = Color.Transparent;
             this.zoomStatusLabel.Dock = DockStyle.Right;
             this.zoomStatusLabel.Font = Brand.Font(9f, FontStyle.Bold);
-            this.zoomStatusLabel.ForeColor = Brand.Accent;
             this.zoomStatusLabel.Name = "zoomStatusLabel";
             this.zoomStatusLabel.Size = new Size(120, 28);
             this.zoomStatusLabel.Text = "Zoom: 100%";
@@ -727,7 +815,6 @@ namespace SimplePdfReader
             // webView
             // 
             this.webView.AllowExternalDrop = true;
-            this.webView.DefaultBackgroundColor = Brand.Navy;
             this.webView.Dock = DockStyle.Fill;
             this.webView.Location = new Point(0, 106);
             this.webView.Name = "webView";
@@ -740,9 +827,8 @@ namespace SimplePdfReader
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
             this.AutoScaleMode = AutoScaleMode.Dpi;
-            this.BackColor = Brand.Navy;
             this.ClientSize = new System.Drawing.Size(900, 640);
-            this.MinimumSize = new System.Drawing.Size(720, 480);
+            this.MinimumSize = new System.Drawing.Size(900, 480);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.Controls.Add(this.webView);
             this.Controls.Add(this.statusPanel);
@@ -786,15 +872,21 @@ namespace SimplePdfReader
                 titleTop + titleLabel.Height - subtitleLabel.Height - 2);
         }
 
+        private void HeaderPanel_Paint(object? sender, PaintEventArgs e)
+        {
+            using var pen = new Pen(ThemeManager.Current.HeaderBorder);
+            e.Graphics.DrawLine(pen, 0, headerPanel.Height - 1, headerPanel.Width, headerPanel.Height - 1);
+        }
+
         private void ToolbarPanel_Paint(object? sender, PaintEventArgs e)
         {
-            using var pen = new Pen(Brand.PaleBorder);
+            using var pen = new Pen(ThemeManager.Current.Border);
             e.Graphics.DrawLine(pen, 0, toolbarPanel.Height - 1, toolbarPanel.Width, toolbarPanel.Height - 1);
         }
 
         private void StatusPanel_Paint(object? sender, PaintEventArgs e)
         {
-            using var pen = new Pen(Brand.PaleBorder);
+            using var pen = new Pen(ThemeManager.Current.Border);
             e.Graphics.DrawLine(pen, 0, 0, statusPanel.Width, 0);
         }
 
@@ -921,6 +1013,27 @@ namespace SimplePdfReader
             if (webView.CoreWebView2 == null) return;
             await webView.CoreWebView2.ExecuteScriptAsync(
                 $"setContinuousMode({(continuousModeButton.Checked ? "true" : "false")})");
+        }
+
+        private async void ThemeButton_CheckedChanged(object? sender, EventArgs e)
+        {
+            bool dark = themeButton.Checked;
+            themeButton.Text = dark ? "Theme: Dark" : "Theme: Light";
+            ThemeManager.SetTheme(dark ? AppTheme.Dark : AppTheme.Light);
+            ApplyTheme();
+
+            // Choosing a theme also picks the matching document default; the
+            // Invert button remains independent afterwards.
+            invertButton.Checked = dark;
+            await SyncViewerStateAsync();
+        }
+
+        private async void InvertButton_CheckedChanged(object? sender, EventArgs e)
+        {
+            invertDocument = invertButton.Checked;
+            invertButton.Text = invertDocument ? "Invert: On" : "Invert: Off";
+            await ExecuteViewerScriptAsync(
+                $"setInverted({(invertDocument ? "true" : "false")})");
         }
 
         private void AboutButton_Click(object? sender, EventArgs e)
